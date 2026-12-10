@@ -199,7 +199,7 @@ CREATE FUNCTION ajouter_velo(modele_id INT, station_id INT) RETURNS INT AS $$
             END IF;
         ELSE
             RAISE EXCEPTION 'Le modèle doit exister en base de données avant insertion du vélo';
-        end if;
+        END IF;
     END;
 $$ LANGUAGE plpgsql;
 
