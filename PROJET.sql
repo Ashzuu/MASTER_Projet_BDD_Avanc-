@@ -150,3 +150,62 @@ UNION ALL SELECT 'incident', count(*) FROM incident
 ORDER BY 1;
 
 /* ======================= FIN DU SCRIPT VeloPartage+ ======================= */
+
+CREATE FUNCTION ajouter_abonne(nom_value VARCHAR, email_value VARCHAR) RETURNS INT AS $$
+    DECLARE
+        result abonne.id_abonne%type;
+    BEGIN
+        IF nom_value IS NULL OR email_value IS NULL OR nom_value = '' OR email_value = '' THEN
+            RAISE EXCEPTION 'Email et non ne doivent pas être vide ou null';
+        END IF;
+        SELECT id_abonne FROM abonne WHERE nom = nom_value OR email = email_value INTO result;
+        IF result IS NOT NULL THEN
+            RAISE EXCEPTION 'Le nom et l''email doivent être uniques !';
+        END IF;
+        INSERT INTO abonne(nom, email) VALUES (nom_value, email_value);
+        RAISE NOTICE 'Nouvel abonné : ', nom_value, ' ', email_value;
+    END;
+$$ LANGUAGE PLPGSQL;
+
+CREATE FUNCTION nb_velos_disponibles(station_id INT) RETURNS INT AS $$
+    DECLARE
+        capacite_station INT;
+        nb_velo INT;
+    BEGIN
+        SELECT capacite FROM station WHERE id_station = station_id INTO capacite_station;
+        IF capacite_station IS NULL THEN
+            RAISE EXCEPTION 'La station doit exister en base de données pour vérifier le nombre de places disponibles.';
+        END IF;
+        SELECT COUNT(id_velo) FROM velo WHERE id_station = station_id INTO nb_velo;
+        RETURN capacite_station - nb_velo;
+    END;
+
+
+$$ LANGUAGE plpgsql;
+
+
+CREATE FUNCTION ajouter_velo(modele_id INT, station_id INT) RETURNS INT AS $$
+    DECLARE
+        modele modele.libelle%type;
+        current_capacite INT;
+    BEGIN
+        SELECT libelle FROM modele WHERE id_modele = modele_id INTO modele;
+        IF modele IS NOT NULL THEN
+            current_capacite := nb_velos_disponibles(station_id);
+            IF current_capacite > 0 THEN
+                INSERT INTO velo(id_modele, id_station) VALUES (id_modele, id_station);
+            ELSE
+                RAISE EXCEPTION 'Capacité maximale de la station atteinte';
+            END IF;
+        ELSE
+            RAISE EXCEPTION 'Le modèle doit exister en base de données avant insertion du vélo';
+        end if;
+    END;
+$$ LANGUAGE plpgsql;
+
+CREATE TYPE t_bilan_abonnee AS (
+    nb_locations INT,
+    duree_total_min INT,
+    montant_total DECIMAL
+);
+
